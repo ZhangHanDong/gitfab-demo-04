@@ -90,6 +90,18 @@ fn parse_records(input: &str) -> Result<Vec<Record>, String> {
     Ok(out)
 }
 
+/// Returns true when the (already lowercased) title matches `feat(scope): ...`,
+/// i.e. the first `)` is immediately followed by `:`.
+fn has_feat_scope_prefix(lower: &str) -> bool {
+    let Some(rest) = lower.strip_prefix("feat(") else {
+        return false;
+    };
+    match rest.find(')') {
+        Some(close) => rest.as_bytes()[close + 1..].starts_with(b":"),
+        None => false,
+    }
+}
+
 fn classify(record: &Record) -> Group {
     let has = |names: &[&str]| record.labels.iter().any(|l| names.contains(&l.as_str()));
     if has(&["feature", "enhancement"]) {
@@ -102,13 +114,8 @@ fn classify(record: &Record) -> Group {
         return Group::Docs;
     }
     let lower = record.title.to_ascii_lowercase();
-    if lower.starts_with("feat:") {
+    if lower.starts_with("feat:") || has_feat_scope_prefix(&lower) {
         return Group::Feature;
-    }
-    if let Some(rest) = lower.strip_prefix("feat(") {
-        if rest.contains("):") {
-            return Group::Feature;
-        }
     }
     if lower.starts_with("fix:") {
         return Group::Fix;
@@ -375,6 +382,27 @@ mod tests {
     }
 
     #[test]
+    fn feat_scope_requires_colon_immediately_after_close_paren() {
+        let input = json!([
+            {"id":"1","kind":"commit","ref":"a","title":"feat(ui): scoped","author":"u"},
+            {"id":"2","kind":"commit","ref":"b","title":"feat(ui)junk: not a scope prefix","author":"u"},
+            {"id":"3","kind":"commit","ref":"c","title":"feat(ui) : space before colon","author":"u"},
+            {"id":"4","kind":"commit","ref":"d","title":"feat(ui: missing close paren","author":"u"},
+            {"id":"5","kind":"commit","ref":"e","title":"feat()x: empty scope then junk","author":"u"},
+            {"id":"6","kind":"commit","ref":"f","title":"feat(): empty scope is a prefix","author":"u"}
+        ])
+        .to_string();
+        let records = parse_records(&input).unwrap();
+        let by_id = |id: &str| records.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(classify(by_id("1")), Group::Feature);
+        assert_eq!(classify(by_id("2")), Group::Other);
+        assert_eq!(classify(by_id("3")), Group::Other);
+        assert_eq!(classify(by_id("4")), Group::Other);
+        assert_eq!(classify(by_id("5")), Group::Other);
+        assert_eq!(classify(by_id("6")), Group::Feature);
+    }
+
+    #[test]
     fn group_sorting_by_id_bytes() {
         let input = json!([
             {"id":"b2","kind":"commit","ref":"r1","title":"feat: two","author":"u"},
@@ -457,7 +485,9 @@ mod tests {
         let d = digest(&body);
         assert!(d.starts_with("sha256:"));
         assert_eq!(d.len(), "sha256:".len() + 64);
-        assert!(d[7..].chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(d[7..]
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
         assert_eq!(d, digest(&body));
     }
 
