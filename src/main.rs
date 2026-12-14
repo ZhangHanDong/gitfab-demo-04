@@ -381,7 +381,11 @@ mod tests {
     fn dedup_keeps_first_occurrence() {
         let recs = parse_records(sample_json()).unwrap();
         assert_eq!(recs.len(), 4);
-        assert_eq!(recs[1].title, "fix: crash on startup");
+        // First occurrence of id "b2" is the first input record.
+        assert_eq!(recs[0].id, "b2");
+        assert_eq!(recs[0].title, "fix: crash on startup");
+        assert_eq!(recs[0].author, "bob");
+        assert!(recs.iter().all(|r| r.title != "duplicate"));
         let body = render("v1", "2026-01-01", &recs);
         assert!(!body.contains("mallory"));
     }
