@@ -34,16 +34,15 @@ fn classify(labels: &[String], title: &str) -> Class {
     }
     let lower = title.to_ascii_lowercase();
     let t = lower.trim_start();
-    let is_feat = t.starts_with("feat:")
-        || (t.starts_with("feat(") && t.split_once("):").map(|(a, _)| a.starts_with("feat(") && a.ends_with(')')).unwrap_or(false) && t.starts_with("feat("));
     let feat_prefix = if t.starts_with("feat:") {
         true
     } else if let Some(rest) = t.strip_prefix("feat(") {
-        rest.split_once("):").map(|(scope, _)| !scope.contains('(') && !scope.contains(')')).unwrap_or(false)
+        rest.split_once("):")
+            .map(|(scope, _)| !scope.contains('(') && !scope.contains(')'))
+            .unwrap_or(false)
     } else {
         false
     };
-    let _ = is_feat;
     if feat_prefix {
         return Class::Feature;
     }
@@ -75,7 +74,9 @@ fn parse_records(text: &str) -> Result<Vec<Record>, String> {
         let id = get_str("id")?;
         let kind = get_str("kind")?;
         if kind != "commit" && kind != "pr" {
-            return Err(format!("record {n}: field `kind` must be \"commit\" or \"pr\""));
+            return Err(format!(
+                "record {n}: field `kind` must be \"commit\" or \"pr\""
+            ));
         }
         let ref_ = get_str("ref")?;
         let title = get_str("title")?;
@@ -88,13 +89,19 @@ fn parse_records(text: &str) -> Result<Vec<Record>, String> {
                     match l.as_str() {
                         Some(s) => out.push(s.to_string()),
                         None => {
-                            return Err(format!("record {n}: field `labels` must be a string array"))
+                            return Err(format!(
+                                "record {n}: field `labels` must be a string array"
+                            ))
                         }
                     }
                 }
                 out
             }
-            Some(_) => return Err(format!("record {n}: field `labels` must be a string array")),
+            Some(_) => {
+                return Err(format!(
+                    "record {n}: field `labels` must be a string array"
+                ))
+            }
         };
         if !seen.insert(id.clone()) {
             continue;
@@ -246,13 +253,13 @@ mod tests {
     use super::*;
 
     fn sample_json() -> &'static str {
-        r#"[
+        r##"[
           {"id":"b2","kind":"pr","ref":"#12","title":"fix: crash on startup","author":"bob"},
           {"id":"a1","kind":"commit","ref":"abc1234","title":"feat: add export","labels":["enhancement"],"author":"alice"},
           {"id":"b2","kind":"pr","ref":"#12","title":"duplicate","author":"mallory"},
           {"id":"c3","kind":"commit","ref":"def5678","title":"docs: update readme","author":"alice"},
           {"id":"d4","kind":"pr","ref":"#9","title":"misc cleanup","author":"张三"}
-        ]"#
+        ]"##
     }
 
     #[test]
@@ -268,7 +275,7 @@ mod tests {
     #[test]
     fn label_priority_beats_prefix() {
         let recs = parse_records(
-            r#"[{"id":"x","kind":"pr","ref":"#1","title":"fix: labelled feature","labels":["feature"],"author":"a"}]"#,
+            r##"[{"id":"x","kind":"pr","ref":"#1","title":"fix: labelled feature","labels":["feature"],"author":"a"}]"##,
         )
         .unwrap();
         assert_eq!(recs[0].class, Class::Feature);
@@ -277,11 +284,11 @@ mod tests {
     #[test]
     fn prefix_case_insensitive_and_scope() {
         let recs = parse_records(
-            r#"[
+            r##"[
               {"id":"1","kind":"commit","ref":"a","title":"FEAT(core): thing","author":"a"},
               {"id":"2","kind":"commit","ref":"b","title":"Fix: bug","author":"a"},
               {"id":"3","kind":"commit","ref":"c","title":"DOCS: doc","author":"a"}
-            ]"#,
+            ]"##,
         )
         .unwrap();
         assert_eq!(recs[0].class, Class::Feature);
@@ -299,7 +306,7 @@ mod tests {
     #[test]
     fn empty_sections_omitted() {
         let recs = parse_records(
-            r#"[{"id":"1","kind":"commit","ref":"a","title":"nope","author":"x"}]"#,
+            r##"[{"id":"1","kind":"commit","ref":"a","title":"nope","author":"x"}]"##,
         )
         .unwrap();
         let body = render("v1", "2026-01-01", &recs);
@@ -313,7 +320,7 @@ mod tests {
     #[test]
     fn error_reports_one_based_record_index() {
         let err = parse_records(
-            r#"[{"id":"1","kind":"commit","ref":"a","title":"t","author":"a"},{"id":"2"}]"#,
+            r##"[{"id":"1","kind":"commit","ref":"a","title":"t","author":"a"},{"id":"2"}]"##,
         )
         .unwrap_err();
         assert!(err.contains("record 2"), "got: {err}");
@@ -321,8 +328,14 @@ mod tests {
 
     #[test]
     fn invalid_kind_and_labels_errors() {
-        assert!(parse_records(r#"[{"id":"1","kind":"tag","ref":"a","title":"t","author":"a"}]"#).is_err());
-        assert!(parse_records(r#"[{"id":"1","kind":"commit","ref":"a","title":"t","author":"a","labels":"x"}]"#).is_err());
+        assert!(parse_records(
+            r##"[{"id":"1","kind":"tag","ref":"a","title":"t","author":"a"}]"##
+        )
+        .is_err());
+        assert!(parse_records(
+            r##"[{"id":"1","kind":"commit","ref":"a","title":"t","author":"a","labels":"x"}]"##
+        )
+        .is_err());
         assert!(parse_records("not json").is_err());
         assert!(parse_records("{}").is_err());
     }
@@ -330,10 +343,10 @@ mod tests {
     #[test]
     fn group_sorting_by_id_bytes() {
         let recs = parse_records(
-            r#"[
+            r##"[
               {"id":"b","kind":"commit","ref":"1","title":"feat: b","author":"a"},
               {"id":"a","kind":"commit","ref":"2","title":"feat: a","author":"a"}
-            ]"#,
+            ]"##,
         )
         .unwrap();
         let body = render("v1", "2026-01-01", &recs);
