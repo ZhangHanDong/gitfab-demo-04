@@ -257,13 +257,13 @@ mod tests {
     use super::*;
 
     fn sample_json() -> &'static str {
-        r#"[
+        r##"[
             {"id":"b2","kind":"commit","ref":"abc1234","title":"fix: crash on empty input","labels":["bug"],"author":"alice"},
             {"id":"a1","kind":"pr","ref":"#12","title":"feat(ui): add dark mode","labels":[],"author":"Bob"},
             {"id":"b2","kind":"commit","ref":"zzz9999","title":"duplicate id kept out","author":"mallory"},
             {"id":"c3","kind":"pr","ref":"#13","title":"update readme","labels":["documentation"],"author":"alice"},
             {"id":"d4","kind":"commit","ref":"def5678","title":"chore: bump deps","author":"张三"}
-        ]"#
+        ]"##
     }
 
     #[test]
@@ -286,13 +286,13 @@ mod tests {
     #[test]
     fn group_priority_labels_before_title() {
         // Title says fix but label feature wins; label order feature > fix > docs.
-        let json = r#"[
+        let json = r##"[
             {"id":"1","kind":"pr","ref":"#1","title":"fix: something","labels":["enhancement"],"author":"a"},
             {"id":"2","kind":"pr","ref":"#2","title":"x","labels":["docs","bug"],"author":"a"},
             {"id":"3","kind":"pr","ref":"#3","title":"FEAT: caps","author":"a"},
             {"id":"4","kind":"pr","ref":"#4","title":"Docs: caps","author":"a"},
             {"id":"5","kind":"pr","ref":"#5","title":"feat(ui)junk): not a scope","author":"a"}
-        ]"#;
+        ]"##;
         let records = parse_records(json).unwrap();
         assert_eq!(records[0].group, Group::Feature);
         assert_eq!(records[1].group, Group::Fix);
@@ -350,7 +350,9 @@ mod tests {
         assert_eq!(d1, d2);
         assert!(d1.starts_with("sha256:"));
         assert_eq!(d1.len(), "sha256:".len() + 64);
-        assert!(d1[7..].chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(d1[7..]
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
     }
 
     #[test]
@@ -371,7 +373,9 @@ mod tests {
         let bad_labels = r#"[{"id":"1","kind":"commit","ref":"r","title":"t","labels":"bug","author":"a"}]"#;
         assert!(parse_records(bad_labels).unwrap_err().contains("labels"));
         let bad_label_item = r#"[{"id":"1","kind":"commit","ref":"r","title":"t","labels":[1],"author":"a"}]"#;
-        assert!(parse_records(bad_label_item).unwrap_err().contains("record 1"));
+        assert!(parse_records(bad_label_item)
+            .unwrap_err()
+            .contains("record 1"));
         assert!(parse_records("not json").is_err());
         assert!(parse_records("{}").is_err());
     }
@@ -387,7 +391,7 @@ mod tests {
 
     #[test]
     fn chinese_and_unicode_titles() {
-        let json = r#"[{"id":"1","kind":"pr","ref":"#7","title":"feat: 支持中文标题","author":"李四"}]"#;
+        let json = r##"[{"id":"1","kind":"pr","ref":"#7","title":"feat: 支持中文标题","author":"李四"}]"##;
         let records = parse_records(json).unwrap();
         let body = render("v1", "2026-01-01", &records);
         assert!(body.contains("- feat: 支持中文标题 (#7) @李四\n"));
