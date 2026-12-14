@@ -2,6 +2,7 @@ mod runtime;
 
 use serde_json::Value;
 use sha2::Digest;
+use std::io::Write;
 use std::process::ExitCode;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -278,7 +279,19 @@ fn main() -> ExitCode {
     };
     match run(&args) {
         Ok(output) => {
-            println!("{output}");
+            // Body already ends with exactly one '\n'; print it verbatim so
+            // stdout matches expected.md byte-for-byte. The digest gets a
+            // single trailing newline of its own.
+            if args.digest {
+                println!("{output}");
+            } else {
+                let stdout = std::io::stdout();
+                let mut lock = stdout.lock();
+                if lock.write_all(output.as_bytes()).is_err() || lock.flush().is_err() {
+                    eprintln!("error: failed to write to stdout");
+                    return ExitCode::from(2);
+                }
+            }
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -311,6 +324,8 @@ mod tests {
         let expected = "# Release v1.0.0 (2026-11-12)\n\n## Features\n- Add export feature (#12) @alice\n\n## Fixes\n- fix: crash on empty input (abc1234) @bob\n\n## Documentation\n- Docs: update readme (def5678) @alice\n\n## Other\n- Tweak internals (#13) @carol\n\n## Contributors\n@alice, @bob, @carol\n";
         assert_eq!(body, expected);
         assert_eq!(body, render("v1.0.0", "2026-11-12", &records));
+        assert!(body.ends_with('\n'));
+        assert!(!body.ends_with("\n\n"));
     }
 
     #[test]
