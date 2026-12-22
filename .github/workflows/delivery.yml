@@ -1,9 +1,7 @@
-name: Project delivery
+# Automatic PR checks are reported by the isolated GitFab Linux runner
+# under gitfab/linux-project. Hosted runners need a billing-enabled account.
+name: Hosted delivery verification (manual)
 on:
-  push:
-    branches: [main, 'gitfab/**']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,7 +20,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Prepare the pinned verifier
         run: |
           set -euo pipefail
@@ -39,7 +37,7 @@ jobs:
       - name: Check the release contract against this commit
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
           export PATH="$RUNNER_TEMP/agent-spec/target/debug:$PATH"
           cargo fetch --locked
           CARGO_NET_OFFLINE=true bash ci/verify.sh
