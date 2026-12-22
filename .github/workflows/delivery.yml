@@ -1,0 +1,45 @@
+name: Project delivery
+on:
+  push:
+    branches: [main, 'gitfab/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Rust and agent-spec 2.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0
+      CARGO_TERM_COLOR: never
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Prepare the pinned verifier
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          pin=e67adf8ac8d02f48ddb4f0672847175dffb5dbe8
+          git init -q "$RUNNER_TEMP/agent-spec"
+          (
+            cd "$RUNNER_TEMP/agent-spec"
+            git fetch -q --no-tags --depth 1 https://github.com/ZhangHanDong/agent-spec.git "$pin"
+            test "$(git rev-parse FETCH_HEAD)" = "$pin"
+            git checkout -q --detach FETCH_HEAD
+            cargo build --locked --bin agent-spec
+          )
+      - name: Check the release contract against this commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          export PATH="$RUNNER_TEMP/agent-spec/target/debug:$PATH"
+          cargo fetch --locked
+          CARGO_NET_OFFLINE=true bash ci/verify.sh
