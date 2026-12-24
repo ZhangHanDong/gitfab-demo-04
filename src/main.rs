@@ -1,4 +1,5 @@
 mod runtime;
+mod increment;
 
 use serde_json::Value;
 use sha2::Digest;
@@ -171,12 +172,20 @@ fn valid_date(s: &str) -> bool {
 
 fn run_cli(args: &[String]) -> ExitCode {
     let mut version: Option<String> = None;
+    let mut from: Option<String> = None;
     let mut date: Option<String> = None;
     let mut digest_only = false;
     let mut input: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--from" => {
+                i += 1;
+                if let Err(e) = increment::set_from(&mut from, args.get(i)) {
+                    eprintln!("error: {e}");
+                    return ExitCode::from(2);
+                }
+            }
             "--version" => {
                 i += 1;
                 match args.get(i) {
@@ -213,6 +222,12 @@ fn run_cli(args: &[String]) -> ExitCode {
         eprintln!("error: usage: relnotes --version <VERSION> --date <YYYY-MM-DD> [--digest] <INPUT.json>");
         return ExitCode::from(2);
     };
+    if let Some(old) = from.as_deref() {
+        if let Err(e) = increment::validate_range(old, &version) {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    }
     if !valid_date(&date) {
         eprintln!("error: invalid date `{date}`, expected YYYY-MM-DD");
         return ExitCode::from(2);
@@ -231,7 +246,7 @@ fn run_cli(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let body = render(&version, &date, &records);
+    let body = increment::release_body(from.as_deref(), &version, &date, &records);
     if digest_only {
         println!("{}", digest(&body));
     } else {
@@ -243,7 +258,7 @@ fn run_cli(args: &[String]) -> ExitCode {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("serve") {
-        return runtime::serve(65536, |_method, _path, _body| runtime::missing());
+        return increment::serve(65536);
     }
     run_cli(&args)
 }

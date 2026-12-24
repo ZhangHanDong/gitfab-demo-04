@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>发布说明生成器</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span>GITFAB / DEMO-04</span><h1>发布说明生成器</h1><p>导入两个已发布标签之间的提交或 PR 快照，生成可核对的 Markdown 原文。</p></header>
+    <div class="layout">
+      <form id="generator">
+        <h2>01　版本与记录</h2>
+        <label for="from">旧标签</label>
+        <input id="from" name="from" value="v1.4009896445.1" required spellcheck="false">
+        <label for="version">新标签</label>
+        <input id="version" name="version" value="v1.2768891873.2" required spellcheck="false">
+        <label for="date">发布日期</label>
+        <input id="date" name="date" type="date" value="2026-12-24" required>
+        <label for="file">导入 records.json</label>
+        <input id="file" type="file" accept=".json,application/json">
+        <label for="records">或粘贴 JSON 记录数组</label>
+        <textarea id="records" name="records" rows="12" required spellcheck="false" placeholder="请导入或粘贴 records.json"></textarea>
+        <p class="hint">仅在本站处理。请求体上限为 64 KiB。</p>
+        <button id="generate" type="submit">生成发布说明</button>
+        <p id="error" role="alert" hidden></p>
+      </form>
+      <section aria-labelledby="result-heading">
+        <h2 id="result-heading">02　核对与下载</h2>
+        <p id="status" role="status">等待生成</p>
+        <h3>贡献者</h3><p id="contributors">—</p>
+        <h3>SHA-256</h3><code id="digest">—</code>
+        <div class="toolbar"><h3>Markdown 原文</h3><a id="download" download="release.md" hidden>下载 Markdown</a></div>
+        <pre id="markdown" tabindex="0"></pre>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
